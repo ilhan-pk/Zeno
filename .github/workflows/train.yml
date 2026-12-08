@@ -1,0 +1,16 @@
+name: Train Zeno
+on:
+  push:
+    paths: [data.txt, zeno.py, .github/workflows/train.yml]
+  workflow_dispatch:
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: pip install numpy
+      - run: python zeno.py train
+      - uses: actions/upload-artifact@v4
+        with: {name: zeno-brain, path: zeno.npz}

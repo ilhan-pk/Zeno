@@ -1,0 +1,23 @@
+name: Train Zeno LLM
+on:
+  workflow_dispatch:
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - name: Train
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install "transformers>=4.46,<5" "peft>=0.14,<1"
+          python train_llm.py
+      - name: Convert to GGUF
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/llama.cpp /tmp/llama.cpp
+          python -m venv /tmp/conv
+          /tmp/conv/bin/pip install -r /tmp/llama.cpp/requirements/requirements-convert_hf_to_gguf.txt
+          /tmp/conv/bin/python /tmp/llama.cpp/convert_hf_to_gguf.py merged --outfile zeno.gguf --outtype q8_0
+      - uses: actions/upload-artifact@v4
+        with: {name: zeno-llm, path: zeno.gguf}
