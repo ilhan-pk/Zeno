@@ -11,7 +11,7 @@ jobs:
       - name: Train
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install "transformers>=4.46,<5" "peft>=0.14,<1"
+          pip install "transformers>=4.46,<5" "peft>=0.14,<1" datasets
           python train_llm.py
       - name: Convert to GGUF
         run: |
