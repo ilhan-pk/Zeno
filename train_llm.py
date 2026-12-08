@@ -3,7 +3,7 @@ from transformers import AutoModelForCausalLM, AutoTokenizer
 from peft import LoraConfig, get_peft_model
 
 BASE = "HuggingFaceTB/SmolLM2-135M-Instruct"
-SYSTEM = "You are Zeno, a small helpful AI made by Gedf."
+SYSTEM = "You are Zeno, a small helpful AI made by Ilhan."
 tok = AutoTokenizer.from_pretrained(BASE)
 model = get_peft_model(AutoModelForCausalLM.from_pretrained(BASE),
     LoraConfig(r=16, lora_alpha=32, target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM"))
