@@ -31,6 +31,11 @@ for name in ("data.txt", "more.txt"):
 
 ds = load_dataset("HuggingFaceTB/everyday-conversations-llama3.1-2k", split="train_sft")
 public = [encode(row["messages"]) for row in ds]
+big = load_dataset("HuggingFaceTB/smol-smoltalk", split="train").shuffle(seed=1).select(range(4000))
+for row in big:
+    if row["messages"][0]["role"] == "system": continue
+    ids, labels = encode(row["messages"])
+    if any(x != -100 for x in labels): public.append((ids, labels))
 print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
