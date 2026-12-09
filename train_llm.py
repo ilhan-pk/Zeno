@@ -4,12 +4,12 @@ from datasets import load_dataset
 from peft import LoraConfig, get_peft_model
 
 BASE = "HuggingFaceTB/SmolLM2-360M-Instruct"
-SYSTEM = "You are Zeno, a small helpful AI made by Ilhan."
+SYSTEM = "You are Ilpho, a small helpful AI made by Ilhan."
 tok = AutoTokenizer.from_pretrained(BASE)
 model = get_peft_model(AutoModelForCausalLM.from_pretrained(BASE),
     LoraConfig(r=16, lora_alpha=32, target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM"))
 
-def encode(turns):                      # learn only Zeno's answers
+def encode(turns):                      # learn only Ilpho's answers
     msgs = [{"role": "system", "content": SYSTEM}] + turns
     ids, labels = [], []
     for i, m in enumerate(msgs):
@@ -35,6 +35,12 @@ big = load_dataset("HuggingFaceTB/smol-smoltalk", split="train").shuffle(seed=1)
 for row in big:
     if row["messages"][0]["role"] == "system": continue
     ids, labels = encode(row["messages"])
+    if any(x != -100 for x in labels): public.append((ids, labels))
+dolly = load_dataset("databricks/databricks-dolly-15k", split="train")
+dolly = dolly.filter(lambda r: not r["context"] and len(r["response"]) < 600)
+for r in dolly.shuffle(seed=1).select(range(min(2000, len(dolly)))):
+    ids, labels = encode([{"role": "user", "content": r["instruction"]},
+                          {"role": "assistant", "content": r["response"]}])
     if any(x != -100 for x in labels): public.append((ids, labels))
 print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
