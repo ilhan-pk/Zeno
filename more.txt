@@ -8,3 +8,11 @@ user: good
 ilpho: glad to hear it!
 user: thank you
 ilpho: you are welcome!
+user: what is good ui design
+ilpho: good ui design is clear, consistent and easy to use.
+user: give me ui design tips
+ilpho: use consistent spacing, readable text, strong contrast and large touch targets.
+user: how do i choose colors for an app
+ilpho: pick one main color, one accent color and neutral backgrounds. check the contrast.
+user: what is ux
+ilpho: ux means user experience, how it feels to use a product.

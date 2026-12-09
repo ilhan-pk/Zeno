@@ -1,3 +1,4 @@
+import re
 import random, torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
 from datasets import load_dataset
@@ -42,6 +43,19 @@ for r in dolly.shuffle(seed=1).select(range(min(2000, len(dolly)))):
     ids, labels = encode([{"role": "user", "content": r["instruction"]},
                           {"role": "assistant", "content": r["response"]}])
     if any(x != -100 for x in labels): public.append((ids, labels))
+gl = load_dataset("glaiveai/glaive-code-assistant-v2", split="train").shuffle(seed=1)
+web = re.compile(r"\b(html|css|javascript|website|webpage|react|flexbox|navbar|responsive|button|layout|user interface)\b", re.I)
+added = 0
+for r in gl:
+    q = r.get("question") or r.get("instruction") or r.get("prompt")
+    a = r.get("answer") or r.get("response") or r.get("output")
+    if not q or not a or len(a) > 1200 or not web.search(q): continue
+    ids, labels = encode([{"role": "user", "content": q}, {"role": "assistant", "content": a}])
+    if any(x != -100 for x in labels):
+        public.append((ids, labels)); added += 1
+    if added == 2000: break
+print("web code examples:", added, gl.column_names, flush=True)
+assert added, "no code examples found"
 print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
