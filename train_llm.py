@@ -23,15 +23,68 @@ def encode(turns):                      # learn only Ilpho's answers
         ids = full
     return ids[:512], labels[:512]
 
+_encode_raw = encode
+
+def typo(t):
+    w = list(t)
+    idx = [i for i, c in enumerate(w) if c.isalpha()]
+    if len(idx) < 4: return t
+    for _ in range(random.choice([1, 1, 2])):
+        i = random.choice(idx[1:-1])
+        op = random.choice(["swap", "drop", "dup", "sub"])
+        if op == "swap" and i + 1 < len(w): w[i], w[i + 1] = w[i + 1], w[i]
+        elif op == "drop": w[i] = ""
+        elif op == "dup": w[i] = w[i] * 2
+        else: w[i] = random.choice("abcdefghijklmnopqrstuvwxyz")
+    return "".join(w)
+
+def encode(turns, noisy=True):          # 15% of the time the user's words get typos
+    if noisy and random.random() < 0.15:
+        turns = [dict(m, content=typo(m["content"])) if m["role"] == "user" else m for m in turns]
+    return _encode_raw(turns)
+
+def make_math(n=1500):
+    r, out = random.Random(5), []
+    for _ in range(n):
+        op = r.choice("+-*/")
+        if op == "*": a, b = r.randint(0, 30), r.randint(0, 30)
+        elif op == "/": b = r.randint(1, 20); a = b * r.randint(0, 20)
+        else: a, b = r.randint(0, 200), r.randint(0, 200)
+        if op == "-" and r.random() < 0.7 and b > a: a, b = b, a
+        v = {"+": a + b, "-": a - b, "*": a * b, "/": a // b if op == "/" else 0}[op]
+        sym = {"*": "×", "/": "÷"}.get(op, op)
+        word = {"+": "plus", "-": "minus", "*": "times", "/": "divided by"}[op]
+        q = r.choice([f"{a}{op}{b}", f"{a} {op} {b}", f"what is {a}{op}{b}", f"what is {a} {op} {b}",
+                      f"{a} {word} {b}", f"what is {a} {word} {b}", f"calculate {a} {op} {b}"] + ([f"{a}x{b}"] if op == "*" else []))
+        out.append(encode([{"role": "user", "content": q},
+                           {"role": "assistant", "content": f"{a} {sym} {b} = {v}."}]))
+    for _ in range(300):                # divisions that do not come out even
+        a, b = r.randint(1, 99), r.randint(2, 20)
+        if a % b == 0: continue
+        out.append(encode([{"role": "user", "content": r.choice([f"what is {a}/{b}", f"{a}/{b}", f"{a} divided by {b}"])},
+                           {"role": "assistant", "content": f"{a} ÷ {b} = {a / b:.2f} (rounded to two decimals)."}]))
+    return out
+
+mathp = make_math()
+
 mine = []
-for name in ("data.txt", "more.txt"):
+for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
     lines = [l for l in open(name, encoding="utf-8").read().splitlines() if l.strip()]
     for q, a in zip(lines[::2], lines[1::2]):
         mine.append(encode([{"role": "user", "content": q.split(":", 1)[1].strip()},
                             {"role": "assistant", "content": a.split(":", 1)[1].strip()}]))
 
+for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
+    lines = [l for l in open(name, encoding="utf-8").read().splitlines() if l.strip()]
+    for q, a in zip(lines[::2], lines[1::2]):
+        qq, aa = q.split(":", 1)[1].strip(), a.split(":", 1)[1].strip()
+        if len(qq) >= 8:
+            for _ in range(2):
+                mine.append(encode([{"role": "user", "content": typo(qq)},
+                                    {"role": "assistant", "content": aa}], noisy=False))
+
 ds = load_dataset("HuggingFaceTB/everyday-conversations-llama3.1-2k", split="train_sft")
-public = [encode(row["messages"]) for row in ds]
+public = [encode(row["messages"]) for row in ds if len(row["messages"][-1]["content"]) >= 25]
 big = load_dataset("HuggingFaceTB/smol-smoltalk", split="train").shuffle(seed=1).select(range(4000))
 for row in big:
     if row["messages"][0]["role"] == "system": continue
@@ -58,7 +111,7 @@ print("web code examples:", added, gl.column_names, flush=True)
 assert added, "no code examples found"
 def push(msgs):
     if not msgs or msgs[0]["role"] == "system" or msgs[-1]["role"] != "assistant": return 0
-    if len(msgs[-1]["content"]) > 1200: return 0
+    if not 25 <= len(msgs[-1]["content"]) <= 1200: return 0
     ids, labels = encode(msgs)
     if any(x != -100 for x in labels):
         public.append((ids, labels)); return 1
@@ -114,10 +167,11 @@ print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
 opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=5e-4)
+pick = lambda x: mine if x < 0.30 else (mathp if x < 0.38 else public)
 STEPS, BATCH = 1200, 4
 for step in range(1, STEPS + 1):
     for _ in range(BATCH):              # 1 in 5 examples is your own lesson
-        ids, labels = random.choice(mine if random.random() < 0.2 else public)
+        ids, labels = random.choice(pick(random.random()))
         loss = model(input_ids=torch.tensor([ids]), labels=torch.tensor([labels])).loss
         (loss / BATCH).backward()
     opt.step(); opt.zero_grad()
