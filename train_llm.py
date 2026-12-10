@@ -1,3 +1,4 @@
+from lessons import read_pairs
 import re
 import random, torch
 from transformers import AutoModelForCausalLM, AutoTokenizer
@@ -26,6 +27,7 @@ def encode(turns):                      # learn only Ilpho's answers
 _encode_raw = encode
 
 def typo(t):
+    if "\n" in t or len(t) > 200: return t          # never damage code
     w = list(t)
     idx = [i for i, c in enumerate(w) if c.isalpha()]
     if len(idx) < 4: return t
@@ -121,16 +123,14 @@ conp = make_constraints()
 
 mine = []
 for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
-    lines = [l for l in open(name, encoding="utf-8").read().splitlines() if l.strip()]
-    for q, a in zip(lines[::2], lines[1::2]):
+    for q, a in read_pairs(name):
         mine.append(encode([{"role": "user", "content": q.split(":", 1)[1].strip()},
                             {"role": "assistant", "content": a.split(":", 1)[1].strip()}]))
 
 for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
-    lines = [l for l in open(name, encoding="utf-8").read().splitlines() if l.strip()]
-    for q, a in zip(lines[::2], lines[1::2]):
+    for q, a in read_pairs(name):
         qq, aa = q.split(":", 1)[1].strip(), a.split(":", 1)[1].strip()
-        if len(qq) >= 8:
+        if 8 <= len(qq) <= 200 and "\n" not in qq:
             for _ in range(2):
                 mine.append(encode([{"role": "user", "content": typo(qq)},
                                     {"role": "assistant", "content": aa}], noisy=False))
