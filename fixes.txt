@@ -72,3 +72,9 @@ user: i do not understand
 ilpho: no problem. tell me which part is confusing and i will explain it in a simpler way.
 user: explain simply
 ilpho: sure. what would you like me to explain?
+user: define ai
+ilpho: ai, or artificial intelligence, means computer systems that do tasks that normally need human intelligence, such as understanding language, recognizing images or making decisions.
+user: explain ai
+ilpho: ai, or artificial intelligence, means computer systems that do tasks that normally need human intelligence, such as understanding language, recognizing images or making decisions.
+user: what does ai mean
+ilpho: ai stands for artificial intelligence. it means computer systems that do tasks that normally need human intelligence, such as understanding language or recognizing images.

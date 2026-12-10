@@ -66,6 +66,58 @@ def make_math(n=1500):
     return out
 
 mathp = make_math()
+SENT = {
+ "cats": ["Cats are small furry animals that people often keep as pets.", "They sleep for many hours every day.", "Cats clean themselves by licking their fur.", "They use their whiskers to sense things around them.", "Many cats enjoy playing with toys and chasing things.", "A kitten is a baby cat."],
+ "the sun": ["The sun is a star at the center of our solar system.", "It gives Earth light and heat.", "Without the sun, life on Earth could not exist.", "The sun looks small because it is very far away.", "Plants use sunlight to make their food.", "It is mostly made of hydrogen and helium."],
+ "water": ["Water is a clear liquid that all living things need.", "It covers most of the surface of the Earth.", "Water can be a liquid, a solid called ice, or a gas called steam.", "People should drink enough water every day.", "Rivers, lakes and oceans are all made of water.", "Water boils at 100 degrees Celsius at sea level."],
+ "phones": ["A phone lets you call and message other people.", "Modern smartphones can also take photos and browse the internet.", "They run apps that help with many daily tasks.", "Phone batteries need to be charged regularly.", "Screens on phones respond to touch.", "It is healthy to take breaks from your phone."],
+ "the moon": ["The moon is Earth's natural satellite.", "It orbits the Earth about once a month.", "The moon does not make its own light and reflects sunlight.", "Its surface is covered with craters.", "The moon's gravity causes the tides in the oceans.", "Astronauts first walked on the moon in 1969."],
+ "trees": ["Trees are tall plants with a trunk and branches.", "They take in carbon dioxide and give out oxygen.", "Roots hold a tree in the soil and take in water.", "Many trees lose their leaves in autumn.", "Forests give homes to birds and other animals.", "Wood from trees is used to make paper and furniture."],
+ "rain": ["Rain is water that falls from clouds.", "Clouds form when water vapor cools into tiny droplets.", "When droplets grow heavy, they fall as rain.", "Rain fills rivers and helps plants grow.", "Heavy rain can sometimes cause floods.", "Many places have a rainy season called the monsoon."],
+ "books": ["A book is a set of pages with writing or pictures.", "Reading books helps you learn new things.", "Stories can take your imagination to new places.", "Libraries lend books to people for free.", "Books can be printed on paper or read on a screen.", "Reading a little every day builds a good habit."],
+ "the internet": ["The internet is a global network that connects computers and phones.", "It lets people send messages and share information instantly.", "Websites are pages you can open with a web browser.", "Search engines help you find information online.", "Wi-Fi and mobile data are common ways to connect.", "It is important to keep your online accounts safe."],
+ "football": ["Football is a team sport played with a round ball.", "Each team tries to score goals by getting the ball into the net.", "A match is usually played in two halves of 45 minutes.", "Each team has eleven players on the field.", "The goalkeeper is the only player who can use their hands in open play.", "Football is one of the most popular sports in the world."],
+}
+QUES = {
+ "cats": ["What do cats like to eat?", "How many hours a day do cats sleep?", "Why do cats purr?", "Have you ever had a pet cat?", "What is the difference between a cat and a kitten?", "Why do cats like to climb?"],
+ "the sun": ["What kind of object is the sun?", "How far is the sun from the Earth?", "Why does the sun give us light?", "What would happen to Earth without the sun?", "Why should we protect our skin from strong sunlight?", "What is the sun mostly made of?"],
+ "water": ["Why do living things need water?", "What are the three forms of water?", "At what temperature does water boil?", "How much water should a person drink each day?", "Where does rain come from?", "Why is clean drinking water important?"],
+ "phones": ["What do you use your phone for most?", "How does a touch screen work?", "How often do you charge your phone?", "What is your favorite app and why?", "How did people communicate before phones?", "How can you protect your phone from being lost?"],
+ "the moon": ["How long does the moon take to orbit the Earth?", "Why does the moon seem to change shape?", "What are the dark spots on the moon?", "Who first walked on the moon?", "Why does the moon have craters?", "How does the moon affect the tides?"],
+ "trees": ["Why are trees important for the planet?", "How do trees make their food?", "What do roots do for a tree?", "Why do some trees lose their leaves?", "Which animals live in trees?", "What products do we get from trees?"],
+ "rain": ["How do clouds make rain?", "Why do we see a rainbow after rain?", "What is the monsoon?", "How does rain help farmers?", "What can cause a flood?", "What is your favorite thing to do on a rainy day?"],
+ "books": ["What is your favorite book?", "Why is reading good for you?", "What is the difference between a story and a textbook?", "How often do you read?", "Where can you borrow books for free?", "What kind of stories do you enjoy most?"],
+ "the internet": ["What is the internet?", "How does a web browser work?", "What is the difference between Wi-Fi and mobile data?", "How can you keep your online accounts safe?", "What is a search engine?", "How has the internet changed daily life?"],
+ "football": ["How many players are on a football team?", "How long is a football match?", "What does a goalkeeper do?", "Which football team do you support?", "What is a penalty kick?", "Why is football so popular?"],
+}
+
+def make_constraints(n=700):
+    """teaches counting: 'exactly N sentences/questions' -> an answer with exactly N"""
+    r, out = random.Random(11), []
+    for _ in range(n):
+        t, k = r.choice(list(SENT)), r.randint(1, 5)
+        kind = r.choice(["sent", "sent", "ques", "max"])
+        w = "sentence" if k == 1 else "sentences"
+        q = "question" if k == 1 else "questions"
+        if kind == "sent":
+            ask = r.choice([f"write exactly {k} {w} about {t}", f"give me exactly {k} {w} about {t}", f"tell me {k} {w} about {t}",
+                            f"{t} in {k} {w}", f"describe {t} in exactly {k} {w}", f"write {k} {w} on {t}"] + ([f"explain {t} in one sentence", f"{t} in one sentence"] if k == 1 else []))
+            st = 0 if r.random() < 0.6 else r.randint(0, 6 - k)
+            ans = " ".join(SENT[t][st:st + k])
+        elif kind == "ques":
+            ask = r.choice([f"give me exactly {k} {q} about {t}", f"ask me exactly {k} {q} about {t}", f"write {k} {q} about {t}",
+                            f"{k} {q} about {t}", f"make exactly {k} quiz {q} about {t}"])
+            st = r.randint(0, 6 - k)
+            qs = QUES[t][st:st + k]
+            ans = qs[0] if k == 1 else "\n".join(f"{i}. {x}" for i, x in enumerate(qs, 1))
+        else:
+            m = r.randint(1, k)
+            ask = f"write at most {k} {w} about {t}"
+            ans = " ".join(SENT[t][:m])
+        out.append(encode([{"role": "user", "content": ask}, {"role": "assistant", "content": ans}]))
+    return out
+
+conp = make_constraints()
 
 mine = []
 for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
@@ -167,7 +219,7 @@ print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
 opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=5e-4)
-pick = lambda x: mine if x < 0.30 else (mathp if x < 0.38 else public)
+pick = lambda x: mine if x < 0.30 else (mathp if x < 0.38 else (conp if x < 0.46 else public))
 STEPS, BATCH = 1200, 4
 for step in range(1, STEPS + 1):
     for _ in range(BATCH):              # 1 in 5 examples is your own lesson
