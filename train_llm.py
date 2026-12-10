@@ -122,18 +122,29 @@ def make_constraints(n=700):
 conp = make_constraints()
 
 mine = []
-for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
+for name in ("ilpho_data.txt",):
     for q, a in read_pairs(name):
         mine.append(encode([{"role": "user", "content": q.split(":", 1)[1].strip()},
                             {"role": "assistant", "content": a.split(":", 1)[1].strip()}]))
 
-for name in ("data.txt", "more.txt", "ilpho_data.txt", "fixes.txt"):
+for name in ("ilpho_data.txt",):
     for q, a in read_pairs(name):
         qq, aa = q.split(":", 1)[1].strip(), a.split(":", 1)[1].strip()
         if 8 <= len(qq) <= 200 and "\n" not in qq:
             for _ in range(2):
                 mine.append(encode([{"role": "user", "content": typo(qq)},
                                     {"role": "assistant", "content": aa}], noisy=False))
+
+core = []                                  # identity, facts and fixes: small, so they get their own share of every batch
+for name in ("data.txt", "more.txt", "fixes.txt"):
+    for q, a in read_pairs(name):
+        qq, aa = q.split(":", 1)[1].strip(), a.split(":", 1)[1].strip()
+        core.append(encode([{"role": "user", "content": qq}, {"role": "assistant", "content": aa}]))
+        if 8 <= len(qq) <= 200 and "\n" not in qq:
+            for _ in range(2):
+                core.append(encode([{"role": "user", "content": typo(qq)},
+                                    {"role": "assistant", "content": aa}], noisy=False))
+print("core lessons:", len(core), "| my dataset:", len(mine), flush=True)
 
 ds = load_dataset("HuggingFaceTB/everyday-conversations-llama3.1-2k", split="train_sft")
 public = [encode(row["messages"]) for row in ds if len(row["messages"][-1]["content"]) >= 25]
@@ -219,7 +230,7 @@ print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
 opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=5e-4)
-pick = lambda x: mine if x < 0.30 else (mathp if x < 0.38 else (conp if x < 0.46 else public))
+pick = lambda x: core if x < 0.12 else (mine if x < 0.37 else (mathp if x < 0.43 else (conp if x < 0.51 else public)))
 STEPS, BATCH = 1200, 4
 for step in range(1, STEPS + 1):
     for _ in range(BATCH):              # 1 in 5 examples is your own lesson
