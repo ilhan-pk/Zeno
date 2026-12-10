@@ -226,11 +226,58 @@ for name, get, fn, cap in SETS:
     except Exception as e:
         print("SKIPPED", name, repr(e)[:200], flush=True); continue
     take(name, rows, fn, cap)
+# ---- extra pools: phones/laptops (your file), school science (SciQ), summaries and rewriting (smoltalk)
+techp, school, summ = [], [], []
+try:
+    for q, a in read_pairs("tech_hw.txt"):
+        techp.append(encode([{"role": "user", "content": q.split(":", 1)[1].strip()},
+                             {"role": "assistant", "content": a.split(":", 1)[1].strip()}], noisy=False))
+except Exception as e:
+    print("SKIPPED tech_hw.txt", repr(e)[:200], flush=True)
+
+try:
+    CHEM = re.compile(r"\b(atom\w*|electrons?|protons?|neutrons?|nucle\w+|elements?|periodic|molecul\w+|ions?|ionic|bonds?|"
+                      r"compounds?|isotopes?|valence|orbitals?|reactions?|acids?|bases?|chemical\w*|solutions?|mixtures?|metals?|"
+                      r"gas(?:es)?|liquids?|solids?|energy levels?|mass number|oxidation|covalent)\b", re.I)
+    chem_rows, other_rows = [], []
+    for r in load_dataset("allenai/sciq", split="train").shuffle(seed=1):
+        (chem_rows if CHEM.search(r["question"] + " " + r["correct_answer"]) else other_rows).append(r)
+    for r in chem_rows[:2500] + other_rows[:1500]:
+        ca, qq = r["correct_answer"].strip(), r["question"].strip()
+        if not ca or not qq: continue
+        qw = {w[:5] for w in re.findall(r"[a-z]{5,}", qq.lower())}
+        cands = [x for x in re.split(r"(?<=[.!?])\s+", (r.get("support") or "").strip())
+                 if ca.lower() in x.lower() and 30 <= len(x) <= 300]
+        sent = max(cands, key=lambda x: sum(1 for w in qw if w in x.lower()), default=None)   # the sentence that best fits the question
+        ans = ca[0].upper() + ca[1:] + "."
+        school.append(encode([{"role": "user", "content": qq},
+                              {"role": "assistant", "content": ans + (" " + sent if sent else "")}]))
+    print("school lessons:", len(school), "| chemistry-type questions found:", len(chem_rows), flush=True)
+except Exception as e:
+    print("SKIPPED sciq", repr(e)[:200], flush=True)
+
+for cfg_name in ("smol-summarize", "smol-rewrite"):
+    try:
+        n = 0
+        for r in load_dataset("HuggingFaceTB/smoltalk", cfg_name, split="train").shuffle(seed=1):
+            m = r["messages"]
+            if m and m[0]["role"] == "system": m = m[1:]
+            if len(m) < 2 or m[-1]["role"] != "assistant" or len(m[0]["content"]) > 1400 or len(m[-1]["content"]) > 700: continue
+            ids, labels = encode(m)
+            if any(x != -100 for x in labels):
+                summ.append((ids, labels)); n += 1
+            if n >= 1200: break
+        print(cfg_name, "examples:", n, flush=True)
+    except Exception as e:
+        print("SKIPPED", cfg_name, repr(e)[:200], flush=True)
+techp, school, summ = techp or public, school or public, summ or public
+print("tech pool:", len(techp), "| school pool:", len(school), "| summary pool:", len(summ), flush=True)
+
 print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
 opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=5e-4)
-pick = lambda x: core if x < 0.12 else (mine if x < 0.37 else (mathp if x < 0.43 else (conp if x < 0.51 else public)))
+pick = lambda x: core if x < 0.10 else (mine if x < 0.30 else (mathp if x < 0.35 else (conp if x < 0.41 else (school if x < 0.51 else (techp if x < 0.58 else (summ if x < 0.64 else public))))))
 STEPS, BATCH = 1200, 4
 for step in range(1, STEPS + 1):
     for _ in range(BATCH):              # 1 in 5 examples is your own lesson
