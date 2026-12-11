@@ -9,7 +9,8 @@ BASE = "HuggingFaceTB/SmolLM2-360M-Instruct"
 SYSTEM = "You are Ilpho, a small helpful AI made by Ilhan."
 tok = AutoTokenizer.from_pretrained(BASE)
 model = get_peft_model(AutoModelForCausalLM.from_pretrained(BASE),
-    LoraConfig(r=16, lora_alpha=32, target_modules=["q_proj", "v_proj"], task_type="CAUSAL_LM"))
+    LoraConfig(r=32, lora_alpha=64, task_type="CAUSAL_LM",
+        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]))
 
 def encode(turns):                      # learn only Ilpho's answers
     msgs = [{"role": "system", "content": SYSTEM}] + turns
@@ -277,8 +278,8 @@ print("my lessons:", len(mine), "dataset chats:", len(public), flush=True)
 
 torch.manual_seed(1); random.seed(1); model.train()
 opt = torch.optim.AdamW([p for p in model.parameters() if p.requires_grad], lr=5e-4)
-pick = lambda x: core if x < 0.10 else (mine if x < 0.30 else (mathp if x < 0.35 else (conp if x < 0.41 else (school if x < 0.51 else (techp if x < 0.58 else (summ if x < 0.64 else public))))))
-STEPS, BATCH = 1200, 4
+pick = lambda x: core if x < 0.18 else (mine if x < 0.35 else (mathp if x < 0.39 else (conp if x < 0.44 else (school if x < 0.52 else (techp if x < 0.55 else (summ if x < 0.61 else public))))))   # REPLAY_MIX
+STEPS, BATCH = 1000, 4
 for step in range(1, STEPS + 1):
     for _ in range(BATCH):              # 1 in 5 examples is your own lesson
         ids, labels = random.choice(pick(random.random()))
