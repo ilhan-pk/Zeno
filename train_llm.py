@@ -221,6 +221,8 @@ SETS = [
     ("orca-math", lambda: load_dataset("microsoft/orca-math-word-problems-200k", split="train").shuffle(seed=1).select(range(10000)), qa("question", "answer"), 1500),
     ("lamini", lambda: load_dataset("MBZUAI/LaMini-instruction", split="train").shuffle(seed=1).select(range(20000)), qa("instruction", "response"), 1500),
     ("helpsteer", lambda: load_dataset("nvidia/HelpSteer", split="train").shuffle(seed=1), qa("prompt", "response"), 1000),
+    ("starcoder2-instruct", lambda: load_dataset("bigcode/self-oss-instruct-sc2-exec-filter-50k", split="train").shuffle(seed=1),
+     qa("instruction", "response"), 1500),
 ]
 for name, get, fn, cap in SETS:
     try: rows = get()
